@@ -1,20 +1,24 @@
+# Utiliser PHP 8.2 FPM
 FROM php:8.2-fpm
 
-# Installer les dépendances et l'extension MongoDB
+# Installer les dépendances système et SSL pour MongoDB
 RUN apt-get update && apt-get install -y \
     git curl zip unzip libzip-dev libpng-dev libonig-dev libxml2-dev \
-    libjpeg-dev libfreetype6-dev \
+    libjpeg-dev libfreetype6-dev libssl-dev pkg-config \
     && pecl install mongodb \
-    && docker-php-ext-enable mongodb
+    && docker-php-ext-enable mongodb \
+    && docker-php-ext-install pdo pdo_mysql
 
 # Installer Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Définir le répertoire de travail
 WORKDIR /var/www
 
+# Copier les fichiers de l'application
 COPY . .
 
-# Installer le package MongoDB pour Laravel si pas encore installé
+# Installer le package MongoDB pour Laravel
 RUN composer require jenssegers/mongodb
 
 # Installer toutes les dépendances composer
@@ -23,9 +27,12 @@ RUN composer install --no-interaction --prefer-dist --optimize-autoloader
 # Nettoyer le cache Laravel
 RUN php artisan config:clear && php artisan route:clear && php artisan view:clear
 
-# Permissions pour le stockage
-RUN chown -R www-data:www-data /var/www && chmod -R 755 /var/www/storage
+# Donner les bonnes permissions
+RUN chown -R www-data:www-data /var/www \
+    && chmod -R 755 /var/www/storage
 
+# Exposer le port 8000 pour Laravel Serve
 EXPOSE 8000
 
+# Commande pour lancer Laravel
 CMD php artisan serve --host=0.0.0.0 --port=8000
